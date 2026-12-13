@@ -27,7 +27,9 @@ button{padding:10px 14px;font-size:1rem;border:0;border-radius:8px;background:va
 button.s{background:transparent;color:var(--mu);border:1px solid var(--bd);padding:6px 10px;font-size:.85rem}
 .res{border-left:6px solid var(--g)}
 .res.o{border-color:var(--o)}.res.r{border-color:var(--r)}
-.big{font-size:1.2rem;font-weight:700}
+.big{font-size:2rem;line-height:1.15;font-weight:800;margin:6px 0}
+.bigl{font-size:1.7rem;line-height:1.15;font-weight:800}.bigl.g{color:var(--g)}.bigl.o{color:var(--o)}.bigl.r{color:var(--r)}
+.nm{font-size:1.05rem;font-weight:600;margin:2px 0}
 .mu{color:var(--mu);font-size:.9rem}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .tag{font-weight:700}.tag.g{color:var(--g)}.tag.o{color:var(--o)}.tag.r{color:var(--r)}
@@ -53,7 +55,7 @@ button.s{background:transparent;color:var(--mu);border:1px solid var(--bd);paddi
 <div style="margin-bottom:14px"><button id="save">Salva nella lista</button></div>
 <h1 style="font-size:1.05rem">Pazienti salvati</h1>
 <div id="list"></div>
-<p class="mu">Regola usata: 1 tacca = 2 L/min per 1 giorno (flusso 1 → 2 giorni a tacca, flusso 2 → 1 giorno a tacca). Si chiama quando la bombola arriva alla tacca 3 (flusso da 1,5 in su) o alla tacca 2 (flusso sotto 1,5).</p>
+<p class="mu">Regola usata: 1 tacca = 2 L/min per 1 giorno (flusso 1 → 2 giorni a tacca, flusso 2 → 1 giorno a tacca). Tacca di chiamata: flusso fino a 1 → tacca 2; flusso 1,5 e 2 → tacca 3; flusso 3 e 4 → tacca 4.</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -65,7 +67,7 @@ function calc(q){
   const p={...q,n:q.n-(q.m||0)};
   const rate=p.f*p.h/24/2; // tacche consumate al giorno
   if(!(rate>0)||!(q.n>=1)) return null;
-  const T=p.f>=1.5?3:2; // tacca a cui chiamare: flusso 1,5 o più → tacca 3, sotto 1,5 → tacca 2
+  const T=p.f>=3?4:p.f>=1.5?3:2; // tacca di chiamata: flusso <1,5 → 2; 1,5–2,5 → 3; da 3 in su → 4
   const dRed=Math.floor((p.n-1)/rate);
   const dOr=p.n>3?Math.floor((p.n-3)/rate):0;
   const call=Math.floor((p.n-T)/rate);
@@ -80,8 +82,8 @@ function render(){
   if(!r){o.className='card res';o.innerHTML='<span class="mu">Inserisci tacche (≥1), flusso e ore.</span>';return}
   o.className='card res '+(r.cls==='g'?'':r.cls);
   o.innerHTML=gauge(p.n)+
-   '<div class="'+'big">'+(r.urgent?'Chiama subito':'Chiama alla tacca '+r.T+': '+fmt(r.callDate))+'</div>'+
-   '<div class="mu">Tacca rossa tra '+r.dRed+' giorni ('+fmt(r.redDate)+')'+(p.n>3?' · zona arancione tra '+r.dOr+' giorni ('+fmt(r.orDate)+')':'')+'</div>'+
+   '<div class="mu">Data da chiamare</div><div class="big">'+(r.urgent?'CHIAMA SUBITO':fmt(r.callDate))+'</div>'+
+   '<div class="mu">Si chiama alla <b>tacca '+r.T+'</b> (flusso '+p.f+')</div>'+
    (p.m?'<div class="mu">Margine di '+p.m+' tacca in meno: letta '+p.n+', considerata '+(p.n-p.m)+'</div>':'')+'<div class="mu">Consumo: '+r.rate.toFixed(2)+' tacche al giorno ('+(1/r.rate).toFixed(1)+' giorni per tacca)</div>';
 }
 ['nome','n','f','h','m','d'].forEach(i=>$(i).addEventListener('input',render));
@@ -93,8 +95,10 @@ function renderList(){
   const L=$('list');
   if(!pz.length){L.innerHTML='<p class="mu">Nessun paziente salvato. I dati restano solo su questo dispositivo.</p>';return}
   const rows=pz.map((p,i)=>({p,i,r:calc(p)})).filter(x=>x.r).sort((a,b)=>a.r.callDate-b.r.callDate);
-  L.innerHTML=rows.map(({p,i,r})=>'<div class="card"><div class="row"><b>'+esc(p.nome||'Senza nome')+'</b><span class="tag '+r.cls+'">'+(r.urgent?'CHIAMA ORA':fmt(r.callDate))+'</span></div>'+
-   '<div class="mu">Tacca '+p.n+' il '+fmt(new Date(p.d+'T12:00'))+' · flusso '+p.f+' · '+p.h+' h/g · rossa '+fmt(r.redDate)+'</div>'+
+  L.innerHTML=rows.map(({p,i,r})=>'<div class="card"><div class="bigl '+r.cls+'">'+(r.urgent?'CHIAMA ORA':fmt(r.callDate))+'</div>'+
+   '<div class="nm">'+esc(p.nome||'Senza nome')+'</div>'+
+   '<div class="mu">Chiama alla tacca '+r.T+' · flusso '+p.f+' · '+p.h+' h/g</div>'+
+   '<div class="mu">Letta tacca '+p.n+' il '+fmt(new Date(p.d+'T12:00'))+'</div>'+
    '<div style="margin-top:8px"><button class="s" data-l="'+i+'">Carica</button> <button class="s" data-x="'+i+'">Elimina</button></div></div>').join('');
 }
 $('save').onclick=()=>{const p=read();if(!calc(p))return;const k=pz.findIndex(x=>p.nome&&x.nome===p.nome);if(k>=0)pz[k]=p;else pz.push(p);store();renderList()};
