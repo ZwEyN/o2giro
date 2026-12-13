@@ -47,7 +47,6 @@ button.s{background:transparent;color:var(--mu);border:1px solid var(--bd);paddi
   <div><label>Tacche rimaste (1–8)</label><input id="n" type="number" min="1" max="8" step="0.5" value="8" inputmode="decimal"></div>
   <div><label>Flusso (L/min)</label><input id="f" type="number" min="0.5" max="15" step="0.5" value="1" inputmode="decimal"></div>
   <div><label>Ore al giorno</label><input id="h" type="number" min="1" max="24" step="1" value="24" inputmode="decimal"></div>
-  <div><label>Tacche in meno (margine)</label><input id="m" type="number" min="0" max="3" step="1" value="0" inputmode="numeric"></div>
   <div class="full"><label>Data della lettura</label><input id="d" type="date"></div>
  </div>
 </div>
@@ -64,7 +63,7 @@ $('d').value=iso(new Date());
 const fmt=d=>d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'});
 const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return d};
 function calc(q){
-  const p={...q,n:q.n-(q.m||0)};
+  const p={...q};
   const rate=p.f*p.h/24/2; // tacche consumate al giorno
   if(!(rate>0)||!(q.n>=1)) return null;
   const T=p.f>=3?4:p.f>=1.5?3:2; // tacca di chiamata: flusso <1,5 → 2; 1,5–2,5 → 3; da 3 in su → 4
@@ -75,7 +74,7 @@ function calc(q){
   const elapsed=Math.round((new Date(today+'T12:00')-new Date(p.d+'T12:00'))/864e5);
   return{rate,T,dRed,dOr,call,redDate:addDays(p.d,dRed),callDate:addDays(p.d,call),orDate:addDays(p.d,dOr),urgent:call<=elapsed,cls:p.n<=1?'r':p.n<=3?'o':'g'};
 }
-function read(){return{nome:$('nome').value.trim(),n:parseFloat($('n').value),f:parseFloat($('f').value),h:parseFloat($('h').value),m:parseInt($('m').value)||0,d:$('d').value}}
+function read(){return{nome:$('nome').value.trim(),n:parseFloat($('n').value),f:parseFloat($('f').value),h:parseFloat($('h').value),d:$('d').value}}
 function gauge(n){let s='<div class="gauge">';for(let i=1;i<=8;i++){const c=i===1?'r':i<=3?'o':'g';s+='<i class="'+c+(i<=Math.floor(n)?' on':'')+'"></i>'}return s+'</div>'}
 function render(){
   const p=read(),r=calc(p),o=$('out');
@@ -84,9 +83,9 @@ function render(){
   o.innerHTML=gauge(p.n)+
    '<div class="mu">Data da chiamare</div><div class="big">'+(r.urgent?'CHIAMA SUBITO':fmt(r.callDate))+'</div>'+
    '<div class="mu">Si chiama alla <b>tacca '+r.T+'</b> (flusso '+p.f+')</div>'+
-   (p.m?'<div class="mu">Margine di '+p.m+' tacca in meno: letta '+p.n+', considerata '+(p.n-p.m)+'</div>':'')+'<div class="mu">Consumo: '+r.rate.toFixed(2)+' tacche al giorno ('+(1/r.rate).toFixed(1)+' giorni per tacca)</div>';
+   '<div class="mu">Consumo: '+r.rate.toFixed(2)+' tacche al giorno ('+(1/r.rate).toFixed(1)+' giorni per tacca)</div>';
 }
-['nome','n','f','h','m','d'].forEach(i=>$(i).addEventListener('input',render));
+['nome','n','f','h','d'].forEach(i=>$(i).addEventListener('input',render));
 let pz=[];
 try{pz=JSON.parse(localStorage.getItem('pz')||'[]')}catch(e){pz=[]}
 function store(){try{localStorage.setItem('pz',JSON.stringify(pz))}catch(e){}}
@@ -105,7 +104,7 @@ $('save').onclick=()=>{const p=read();if(!calc(p))return;const k=pz.findIndex(x=
 $('list').addEventListener('click',e=>{
   const x=e.target.dataset.x,l=e.target.dataset.l;
   if(x!==undefined){pz.splice(+x,1);store();renderList()}
-  if(l!==undefined){const p=pz[+l];$('nome').value=p.nome;$('n').value=p.n;$('f').value=p.f;$('h').value=p.h;$('m').value=p.m||0;$('d').value=p.d;render();scrollTo(0,0)}
+  if(l!==undefined){const p=pz[+l];$('nome').value=p.nome;$('n').value=p.n;$('f').value=p.f;$('h').value=p.h;$('d').value=p.d;render();scrollTo(0,0)}
 });
 render();renderList();
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
